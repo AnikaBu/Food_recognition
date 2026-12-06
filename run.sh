@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Скрипт быстрого запуска MyFoodDiary (FastAPI бэкенд + PWA веб-клиент)
+# Скрипт быстрого запуска MyFoodDiary (FastAPI бэкенд)
 set -e
 
 # Определяем абсолютный путь к каталогу проекта даже при вызове через симлинк
@@ -20,11 +20,10 @@ if [ ! -f "$PROJECT_DIR/.env" ]; then
 fi
 
 echo "🥗 ===================================================="
-echo "🥗  Запуск MyFoodDiary"
+echo "🥗  Запуск бэкенда MyFoodDiary API"
 echo "🥗 ===================================================="
-echo "🌐 Веб-приложение PWA:   http://localhost:8000"
-echo "📱 На телефоне (Wi-Fi):  http://$(hostname -I 2>/dev/null | awk '{print $1}'):8000"
-echo "📚 Swagger API docs:     http://localhost:8000/docs"
+echo "📱 Сервер для Android (Wi-Fi): http://$(hostname -I 2>/dev/null | awk '{print $1}'):8000"
+echo "📚 Swagger API docs:           http://localhost:8000/docs"
 echo "----------------------------------------------------"
 echo "Нажмите Ctrl+C в этом окне для остановки сервера."
 echo "----------------------------------------------------"

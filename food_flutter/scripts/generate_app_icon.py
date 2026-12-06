@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate full-bleed 1024x1024 master icon and PWA icons.
+Generate full-bleed 1024x1024 master icon for the Flutter Android app.
 Takes source icon illustration, eliminates borders and margins,
 inpaints seamless gradient into the corners, and exports full-bleed assets.
 """
@@ -87,16 +87,6 @@ def generate_full_bleed_icon(source_path: str, output_1024_path: str, crop_size:
     os.makedirs(os.path.dirname(output_1024_path), exist_ok=True)
     master_1024.save(output_1024_path, "PNG")
     print(f"[+] Master 1024x1024 icon saved to {output_1024_path}")
-
-    # Also save PWA icons
-    pwa_512 = master_1024.resize((512, 512), Image.Resampling.LANCZOS)
-    pwa_192 = master_1024.resize((192, 192), Image.Resampling.LANCZOS)
-
-    pwa_dir = os.path.join(REPO_ROOT, "frontend", "icons")
-    os.makedirs(pwa_dir, exist_ok=True)
-    pwa_512.save(os.path.join(pwa_dir, "icon-512.png"), "PNG")
-    pwa_192.save(os.path.join(pwa_dir, "icon-192.png"), "PNG")
-    print(f"[+] PWA icons (512x512, 192x192) saved to {pwa_dir}")
 
 
 if __name__ == "__main__":

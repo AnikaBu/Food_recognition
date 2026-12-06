@@ -13,7 +13,6 @@ from PIL import Image
 from fastapi import FastAPI, File, UploadFile, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
 import db
 from models import (
@@ -100,7 +99,7 @@ async def track_activity(request: Request, call_next):
     return await call_next(request)
 
 
-# Разрешаем CORS-запросы для будущих клиентов (PWA и Flutter)
+# Разрешаем CORS-запросы для мобильного клиента Flutter
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -765,10 +764,14 @@ def delete_product_endpoint(product_id: int):
     return {"status": "ok", "deleted_id": product_id}
 
 
-# Раздача PWA-клиента (HTML, CSS, JS, манифест и иконки)
-frontend_dir = Path(__file__).resolve().parent / "frontend"
-if frontend_dir.exists():
-    app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")
+@app.get("/", tags=["Общее"])
+def read_root():
+    """Корневой статус API-сервера."""
+    return {
+        "status": "online",
+        "app": "MyFoodDiary API",
+        "docs_url": "/docs",
+    }
 
 
 if __name__ == "__main__":

@@ -30,35 +30,18 @@ def isolate_db():
 def test_api_endpoints():
     print("🚀 Тестирование FastAPI бэкенда (Этап 4)...")
 
-    # 1. Проверка доступности здоровья API и PWA клиента
+    # 1. Проверка доступности здоровья API и корневого маршрута
     resp_health = client.get("/api/health")
     assert resp_health.status_code == 200, f"Ошибка health: {resp_health.text}"
     assert resp_health.json()["status"] == "online"
     print("✅ 1. Эндпоинт '/api/health' доступен.")
 
-    # 1.1 Проверка раздачи PWA статики (HTML, манифест, сервис-воркер, стили, скрипты)
-    resp_pwa_html = client.get("/")
-    assert resp_pwa_html.status_code == 200
-    assert "MyFoodDiary" in resp_pwa_html.text
-    assert "<link rel=\"manifest\" href=\"/manifest.json\"" in resp_pwa_html.text
-
-    resp_manifest = client.get("/manifest.json")
-    assert resp_manifest.status_code == 200
-    assert resp_manifest.json()["short_name"] == "MyFoodDiary"
-
-    resp_sw = client.get("/sw.js")
-    assert resp_sw.status_code == 200
-    assert "food-recognition" in resp_sw.text
-
-    resp_css = client.get("/style.css")
-    assert resp_css.status_code == 200
-
-    resp_js = client.get("/app.js")
-    assert resp_js.status_code == 200
-
-    resp_icon = client.get("/icons/icon-192.png")
-    assert resp_icon.status_code == 200
-    print("✅ 1.1. Статические файлы PWA (HTML, CSS, JS, Manifest, SW, Icons) отдаются корректно.")
+    resp_root = client.get("/")
+    assert resp_root.status_code == 200
+    root_data = resp_root.json()
+    assert root_data["status"] == "online"
+    assert root_data["app"] == "MyFoodDiary API"
+    print("✅ 1.1. Корневой эндпоинт '/' возвращает JSON-статус API.")
 
     # 2. Создание приема пищи через API
     payload = {

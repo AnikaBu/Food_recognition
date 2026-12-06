@@ -18,9 +18,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy backend code and static PWA assets
-COPY models.py db.py vision.py server.py ./
-COPY frontend/ ./frontend/
+# Copy backend code
+COPY models.py db.py vision.py barcode_service.py server.py ./
 
 # Expose default Cloud Run port
 EXPOSE 8080
