@@ -15,13 +15,16 @@ let state = {
   deferredPrompt: null,
 };
 
-// Утилита получения даты YYYY-MM-DD
-function getTodayDateString() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
+// Утилита получения даты YYYY-MM-DD в локальном часовом поясе
+function formatLocalDateString(dateObj) {
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function getTodayDateString() {
+  return formatLocalDateString(new Date());
 }
 
 // Форматирование даты для заголовка на русском
@@ -29,14 +32,13 @@ function formatDateTitle(dateStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
   const target = new Date(y, m - 1, d);
   const today = new Date();
-  
+
   if (dateStr === getTodayDateString()) {
     return "Сегодня, " + target.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
   }
-  
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (dateStr === yesterday.toISOString().split("T")[0]) {
+
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (dateStr === formatLocalDateString(yesterday)) {
     return "Вчера, " + target.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
   }
 
@@ -273,6 +275,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (panel) panel.style.display = "none";
     handleRecipeAddManual();
   });
+  document.getElementById("recipeAddFromRecipeBtn")?.addEventListener("click", () => {
+    const panel = document.getElementById("recipeAddOptionsPanel");
+    if (panel) panel.style.display = "none";
+    openRecipeIngPickerModal();
+  });
+  document.getElementById("closeRecipeIngPickerBtn")?.addEventListener("click", closeRecipeIngPickerModal);
+  document.getElementById("recipePickerForIngredientModal")?.addEventListener("click", (e) => {
+    if (e.target.id === "recipePickerForIngredientModal") closeRecipeIngPickerModal();
+  });
+  document.getElementById("recipeIngPickerSearch")?.addEventListener("input", renderRecipeIngPickerList);
   document.getElementById("recipeEditorCookedWeight")?.addEventListener("input", renderRecipeEditorItems);
   document.getElementById("recipeEditorForm")?.addEventListener("submit", handleSaveRecipeSubmit);
 
@@ -1725,6 +1737,101 @@ function handleRecipeAddManual() {
     carbs: 15.0,
   });
 }
+
+// Добавление сохраненного рецепта-заготовки как ингредиента
+async function openRecipeIngPickerModal() {
+  const modal = document.getElementById("recipePickerForIngredientModal");
+  const searchEl = document.getElementById("recipeIngPickerSearch");
+  const listEl = document.getElementById("recipeIngPickerList");
+  if (!modal || !listEl) return;
+
+  if (searchEl) searchEl.value = "";
+  listEl.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 16px;">⏳ Загрузка рецептов...</div>`;
+  modal.style.display = "flex";
+
+  try {
+    const res = await fetch("/api/recipes");
+    if (res.ok) {
+      state.recipes = await res.json();
+    }
+  } catch (err) {
+    console.error("Ошибка загрузки рецептов для ингредиента:", err);
+  }
+
+  renderRecipeIngPickerList();
+}
+
+function closeRecipeIngPickerModal() {
+  const modal = document.getElementById("recipePickerForIngredientModal");
+  if (modal) modal.style.display = "none";
+}
+
+function renderRecipeIngPickerList() {
+  const listEl = document.getElementById("recipeIngPickerList");
+  if (!listEl) return;
+
+  const editingIdRaw = document.getElementById("editingRecipeId")?.value;
+  const excludeId = editingIdRaw ? parseInt(editingIdRaw, 10) : null;
+  const query = (document.getElementById("recipeIngPickerSearch")?.value || "").trim().toLowerCase();
+
+  const available = (state.recipes || []).filter((r) => excludeId === null || r.id !== excludeId);
+  const filtered = query
+    ? available.filter(
+        (r) =>
+          (r.title || "").toLowerCase().includes(query) ||
+          (r.description || "").toLowerCase().includes(query)
+      )
+    : available;
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `
+      <div style="text-align: center; color: var(--text-muted); padding: 18px 8px; font-size: 0.85rem;">
+        ${
+          available.length === 0
+            ? "Пока нет других сохраненных рецептов. Сначала создайте рецепт-заготовку (например, тесто), и он появится здесь."
+            : "По запросу ничего не найдено."
+        }
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = filtered
+    .map((r) => {
+      const outputW = r.cooked_weight_g && r.cooked_weight_g > 0 ? r.cooked_weight_g : (r.raw_weight_g || 100);
+      return `
+        <button type="button" class="recipe-picker-row" onclick="selectRecipeAsIngredient(${r.id})" style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg); color: var(--text-main); text-align: left; cursor: pointer;">
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-weight: 600; font-size: 0.9rem;">${escapeHtml(r.title)}</div>
+            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">
+              Выход: ${Math.round(outputW)}г • 100г: ${Math.round(r.calories_100g)} ккал (Б:${r.protein_100g.toFixed(1)} Ж:${r.fat_100g.toFixed(1)} У:${r.carbs_100g.toFixed(1)})
+            </div>
+          </div>
+          <span style="font-size: 1rem; color: var(--primary); font-weight: 700;">➕</span>
+        </button>
+      `;
+    })
+    .join("");
+}
+
+function selectRecipeAsIngredient(recipeId) {
+  const r = (state.recipes || []).find((item) => item.id === recipeId);
+  if (!r) return;
+
+  const w = r.cooked_weight_g && r.cooked_weight_g > 0 ? r.cooked_weight_g : (r.raw_weight_g && r.raw_weight_g > 0 ? r.raw_weight_g : 100);
+  const factor = w / 100.0;
+
+  closeRecipeIngPickerModal();
+  openRecipeIngredientModal(-1, {
+    name: r.title,
+    weight_g: Math.round(w),
+    calories: Math.round((r.calories_100g || 0) * factor * 10) / 10,
+    protein: Math.round((r.protein_100g || 0) * factor * 10) / 10,
+    fat: Math.round((r.fat_100g || 0) * factor * 10) / 10,
+    carbs: Math.round((r.carbs_100g || 0) * factor * 10) / 10,
+  });
+}
+window.selectRecipeAsIngredient = selectRecipeAsIngredient;
 
 // Сохранение рецепта (создание или обновление)
 async function handleSaveRecipeSubmit(e) {

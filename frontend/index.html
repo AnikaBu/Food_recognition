@@ -343,6 +343,13 @@
                   <span style="font-size: 0.73rem; color: var(--text-muted);">Указать название, вес/штуки и КБЖУ самостоятельно</span>
                 </span>
               </button>
+              <button type="button" id="recipeAddFromRecipeBtn" title="Добавить сохраненный рецепт как ингредиент" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid #fde68a; background: var(--fat-bg); color: var(--text-main); text-align: left; cursor: pointer;">
+                <span style="font-size: 1.05rem;">🍲</span>
+                <span style="display: flex; flex-direction: column; gap: 1px;">
+                  <span style="font-size: 0.85rem; font-weight: 600; color: #b45309;">Из моих рецептов</span>
+                  <span style="font-size: 0.73rem; color: var(--text-muted);">Добавить готовую заготовку (тесто, соус, начинку)</span>
+                </span>
+              </button>
             </div>
           </div>
         </div>
@@ -380,6 +387,25 @@
           <button type="button" class="btn-cancel" id="cancelRecipeEditorBtn">Отмена</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно выбора сохраненного рецепта как ингредиента -->
+  <div class="modal-overlay" id="recipePickerForIngredientModal" style="display: none; z-index: 1040;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">🍲 Из моих рецептов</div>
+          <div class="modal-subtitle">Выберите заготовку (тесто, соус, начинку)</div>
+        </div>
+        <button class="modal-close-btn" id="closeRecipeIngPickerBtn" type="button" aria-label="Закрыть">&times;</button>
+      </div>
+      <div style="margin-top: 10px;">
+        <input type="text" id="recipeIngPickerSearch" class="form-input" placeholder="🔍 Поиск по рецептам..." />
+      </div>
+      <div id="recipeIngPickerList" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-height: 360px; overflow-y: auto;">
+        <!-- Список рецептов-заготовок -->
+      </div>
     </div>
   </div>
 

@@ -794,6 +794,87 @@ def test_13_workout_logging_workflow(page: Page):
     expect(page.locator("#workoutsList")).to_contain_text("Тренировок в этот день пока нет")
 
 
+def test_14_nested_recipe_as_ingredient_workflow(page: Page):
+    """
+    Тест 14: Использование сохраненного рецепта как ингредиента-заготовки (например, тесто для пиццы):
+    - Создаем базовый рецепт "Тесто домашнее" (выход 600г, 250 ккал/100г -> 1500 ккал);
+    - Открываем конструктор нового рецепта ("Пицца домашняя");
+    - В меню "+ Добавить ингредиент" нажимаем "Из моих рецептов";
+    - Выбираем "Тесто домашнее", корректируем вес с 600г на 300г (проверяем пересчет 750 ккал);
+    - Сохраняем ингредиент в рецепт и убеждаемся, что суммарный сырой вес и калории обновились.
+    """
+    page.goto(BASE_URL)
+    page.wait_for_load_state("networkidle")
+
+    # 1. Создаем базовый рецепт-заготовку через API прямо из контекста страницы
+    dough_id = page.evaluate("""async () => {
+        const res = await fetch('/api/recipes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                title: 'Тесто домашнее',
+                description: 'Дрожжевое тесто для пиццы',
+                cooked_weight_g: 600,
+                items: [
+                    { name: 'Мука + вода + масло', weight_g: 600, calories: 1500, protein: 48.0, fat: 18.0, carbs: 288.0 }
+                ]
+            })
+        });
+        const data = await res.json();
+        return data.id;
+    }""")
+    assert dough_id and dough_id > 0
+
+    try:
+        # 2. Открываем "Мои рецепты" и конструктор нового рецепта
+        page.locator("#openRecipesBtn").click()
+        expect(page.locator("#recipesListModal")).to_be_visible()
+
+        page.locator("#openNewRecipeEditorBtn").click()
+        expect(page.locator("#recipeEditorModal")).to_be_visible()
+
+        # 3. Открываем "+ Добавить ингредиент" -> "Из моих рецептов"
+        page.locator("#openRecipeAddOptionsBtn").click()
+        expect(page.locator("#recipeAddOptionsPanel")).to_be_visible()
+        expect(page.locator("#recipeAddFromRecipeBtn")).to_be_visible()
+
+        page.locator("#recipeAddFromRecipeBtn").click()
+        picker_modal = page.locator("#recipePickerForIngredientModal")
+        expect(picker_modal).to_be_visible()
+
+        # 4. Ищем и выбираем "Тесто домашнее"
+        page.locator("#recipeIngPickerSearch").fill("Тесто")
+        dough_btn = page.locator("#recipeIngPickerList .recipe-picker-row:has-text('Тесто домашнее')").first
+        expect(dough_btn).to_be_visible()
+        dough_btn.click()
+
+        # 5. Проверяем, что открылось окно настройки ингредиента с полным выходом (600г, 1500 ккал)
+        expect(picker_modal).not_to_be_visible()
+        ing_modal = page.locator("#recipeIngredientModal")
+        expect(ing_modal).to_be_visible()
+        expect(page.locator("#recipeIngName")).to_have_value("Тесто домашнее")
+        expect(page.locator("#recipeIngWeight")).to_have_value("600")
+        expect(page.locator("#recipeIngCal")).to_have_text("1500")
+
+        # 6. Указываем нужный вес для одной пиццы (300г -> ровно половина = 750 ккал)
+        page.locator("#recipeIngWeight").fill("300")
+        page.locator("#recipeIngWeight").dispatch_event("input")
+        expect(page.locator("#recipeIngCal")).to_have_text("750")
+
+        page.locator("#saveRecipeIngBtn").click()
+        expect(ing_modal).not_to_be_visible()
+
+        # 7. Проверяем добавление в список ингредиентов рецепта
+        expect(page.locator("#recipeEditorItemsList")).to_contain_text("Тесто домашнее")
+        expect(page.locator("#recipeRawWeightSum")).to_have_text("300")
+        expect(page.locator("#recipeRawCaloriesSum")).to_have_text("750")
+
+        page.locator("#closeRecipeEditorBtn").click()
+        page.locator("#closeRecipesListModalBtn").click()
+    finally:
+        page.evaluate(f"() => fetch('/api/recipes/{dough_id}', {{ method: 'DELETE' }})")
+
+
 # =====================================================================
 # Возможность прямого запуска через: python test_frontend.py
 # =====================================================================

@@ -274,6 +274,48 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
     }
   }
 
+  // --- Добавление сохраненного рецепта-заготовки как ингредиента ---
+  Future<void> _addFromRecipe() async {
+    final chosen = await showModalBottomSheet<RecipeRecord>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => _RecipeIngredientPickerSheet(
+        apiService: widget.apiService,
+        excludeRecipeId: widget.initialRecipe?.id,
+      ),
+    );
+
+    if (chosen == null || !mounted) return;
+
+    final double defaultWeight =
+        (chosen.cookedWeightG != null && chosen.cookedWeightG! > 0)
+            ? chosen.cookedWeightG!
+            : (chosen.totalRawWeightG > 0 ? chosen.totalRawWeightG : 100.0);
+    final double factor = defaultWeight / 100.0;
+
+    final initialItem = RecipeIngredientItem(
+      name: chosen.title,
+      weightG: defaultWeight,
+      calories: chosen.calories100g * factor,
+      protein: chosen.protein100g * factor,
+      fat: chosen.fat100g * factor,
+      carbs: chosen.carbs100g * factor,
+    );
+
+    final confirmed = await RecipeIngredientEditSheet.show(
+      context,
+      initialItem: initialItem,
+      isNew: true,
+    );
+
+    if (confirmed != null && mounted) {
+      setState(() {
+        _items.add(confirmed);
+      });
+    }
+  }
+
   // --- Шторка выбора способа добавления ингредиента ---
   Future<void> _showAddIngredientSheet() async {
     await showModalBottomSheet<void>(
@@ -354,6 +396,17 @@ class _RecipeEditorScreenState extends State<RecipeEditorScreen> {
                   onTap: () {
                     Navigator.pop(ctx);
                     _addManual();
+                  },
+                ),
+                const SizedBox(height: 10),
+                _AddMethodTile(
+                  icon: Icons.menu_book_rounded,
+                  title: 'Из моих рецептов',
+                  subtitle: 'Добавить готовую заготовку: тесто, соус, начинку',
+                  accentColor: AppColors.macroFat,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _addFromRecipe();
                   },
                 ),
               ],
@@ -891,6 +944,260 @@ class _AddMethodTile extends StatelessWidget {
               Icon(Icons.chevron_right, color: textSecondary, size: 20),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecipeIngredientPickerSheet extends StatefulWidget {
+  final ApiService apiService;
+  final int? excludeRecipeId;
+
+  const _RecipeIngredientPickerSheet({
+    required this.apiService,
+    this.excludeRecipeId,
+  });
+
+  @override
+  State<_RecipeIngredientPickerSheet> createState() =>
+      _RecipeIngredientPickerSheetState();
+}
+
+class _RecipeIngredientPickerSheetState
+    extends State<_RecipeIngredientPickerSheet> {
+  final TextEditingController _searchController = TextEditingController();
+  List<RecipeRecord> _allRecipes = [];
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _loadRecipes();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadRecipes() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final list = await widget.apiService.getRecipes();
+      if (!mounted) return;
+      setState(() {
+        _allRecipes = list
+            .where((r) => widget.excludeRecipeId == null || r.id != widget.excludeRecipeId)
+            .toList();
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
+    final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final tileBg = isDark ? AppColors.darkInput : const Color(0xFFF8FAFC);
+    final textPrimary =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? _allRecipes
+        : _allRecipes
+            .where((r) =>
+                r.title.toLowerCase().contains(query) ||
+                (r.description ?? '').toLowerCase().contains(query))
+            .toList();
+
+    return SafeArea(
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.78,
+        ),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: cardBorder),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: textSecondary.withOpacity(0.35),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Icon(Icons.menu_book_rounded, color: AppColors.macroFat, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Добавить из моих рецептов',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: Icon(Icons.close, color: textSecondary, size: 20),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _searchController,
+              style: TextStyle(color: textPrimary, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'Поиск заготовки (тесто, соус...)',
+                prefixIcon: Icon(Icons.search, color: textSecondary, size: 20),
+                suffixIcon: query.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(Icons.clear, color: textSecondary, size: 18),
+                        onPressed: () => _searchController.clear(),
+                      )
+                    : null,
+                isDense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_isLoading)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+              )
+            else if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Column(
+                  children: [
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.error, fontSize: 13),
+                    ),
+                    const SizedBox(height: 10),
+                    TextButton.icon(
+                      onPressed: _loadRecipes,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Повторить'),
+                    ),
+                  ],
+                ),
+              )
+            else if (filtered.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 12),
+                child: Text(
+                  _allRecipes.isEmpty
+                      ? 'Пока нет других сохраненных рецептов.\nСначала создайте рецепт-заготовку, например тесто, и он появится здесь.'
+                      : 'Ничего не найдено по запросу.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13.5, color: textSecondary),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (ctx, i) {
+                    final r = filtered[i];
+                    final weightVal =
+                        (r.cookedWeightG != null && r.cookedWeightG! > 0)
+                            ? r.cookedWeightG!
+                            : r.totalRawWeightG;
+                    return Material(
+                      color: tileBg,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        onTap: () => Navigator.pop(context, r),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 11),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: cardBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      r.title,
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Выход: ${weightVal.toStringAsFixed(0)}г • 100г: ${r.calories100g.toStringAsFixed(0)} ккал (Б:${r.protein100g.toStringAsFixed(1)} Ж:${r.fat100g.toStringAsFixed(1)} У:${r.carbs100g.toStringAsFixed(1)})',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.add_circle_outline,
+                                  color: AppColors.primary, size: 22),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
         ),
       ),
     );
